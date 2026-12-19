@@ -1,9 +1,8 @@
 ## 2.17.2 (2026-12-19)
 
+### Fixes
 
-IDK FIXED SERVER
-
-
+- The in-app server now falls back to the latest Minecraft release when the saved version does not exist at Mojang, so the server jar downloads again
 
 ## 2.17.1 (2026-12-19)
 ### Fixes
