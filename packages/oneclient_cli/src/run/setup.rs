@@ -148,7 +148,7 @@ pub(super) async fn run(
     if !args.skip_login && state.auth.list_accounts().await.is_empty() {
         let prompt = Prompt::new(
             "Sign in to Minecraft?",
-            "OneClient needs a Microsoft account to play.",
+            "Sign in with Microsoft, or add an offline account with `oneclient account login --offline <name>`.",
         )
         .option(Choice::primary("setup.login", "Sign in"), ())
         .dismiss("Later");

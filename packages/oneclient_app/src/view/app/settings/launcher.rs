@@ -29,6 +29,7 @@ impl Component for SettingsLauncher {
         let settings = use_settings_snapshot().settings;
         let defaults = LauncherSettings::default();
         let dispatch = use_dispatch();
+        let update_dispatch = dispatch.clone();
 
         let discord_rpc = use_state({
             let v = settings.discord_enabled;
@@ -211,6 +212,35 @@ impl Component for SettingsLauncher {
                     show_tray_icon,
                     defaults.show_tray_icon,
                 ),
+            ))
+            .child(section_header(t(
+                "oneclient.settings.launcher.section.updates",
+            )))
+            .child(settings_row(
+                IconType::DownloadCloud02,
+                t("oneclient.settings.launcher.updates.title"),
+                tf(
+                    "oneclient.settings.launcher.updates.description",
+                    &[&env!("CARGO_PKG_VERSION")],
+                ),
+                rect()
+                    .horizontal()
+                    .spacing(8.)
+                    .child(
+                        Button::new()
+                            .secondary()
+                            .on_press({
+                                let dispatch = update_dispatch.clone();
+                                move |_| dispatch.check_for_updates()
+                            })
+                            .text(t("oneclient.settings.launcher.updates.check")),
+                    )
+                    .child(
+                        Button::new()
+                            .secondary()
+                            .on_press(move |_| update_dispatch.install_update_from_file())
+                            .text(t("oneclient.settings.launcher.updates.from_file")),
+                    ),
             ))
             .child(section_header(t(
                 "oneclient.settings.launcher.section.folders",

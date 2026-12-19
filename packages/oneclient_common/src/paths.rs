@@ -126,6 +126,12 @@ pub fn logs_dir() -> PathsResult<PathBuf> {
     Ok(config_dir()?.join("logs"))
 }
 
+/// Locally cached copies of the player's published skins, keyed by account id.
+/// Kept under the data directory so launcher updates never remove them.
+pub fn skins_dir() -> PathsResult<PathBuf> {
+    Ok(data_dir()?.join("skins"))
+}
+
 pub fn java_dir() -> PathsResult<PathBuf> {
     Ok(data_dir()?.join("metadata").join("java"))
 }

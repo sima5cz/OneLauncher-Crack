@@ -25,6 +25,7 @@ mod notifications;
 pub mod platform;
 pub mod recovery;
 mod routes;
+pub mod skins;
 pub mod state;
 pub mod theme;
 mod transfer;

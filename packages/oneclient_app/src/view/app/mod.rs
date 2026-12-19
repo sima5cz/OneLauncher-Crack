@@ -2,6 +2,7 @@ mod analytics;
 mod clusters;
 mod debug;
 mod home;
+mod skins;
 mod stats;
 mod wardrobe;
 
@@ -127,5 +128,6 @@ pub(crate) use clusters::{
 };
 pub use debug::Debug;
 pub use home::Home;
+pub use skins::Skins;
 pub use stats::Stats;
 pub use wardrobe::Wardrobe;

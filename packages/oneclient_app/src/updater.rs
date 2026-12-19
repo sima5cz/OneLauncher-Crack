@@ -36,6 +36,101 @@ pub fn spawn_update_check(auto_install: bool, events: EventBus) {
     });
 }
 
+/// User-triggered check from Settings. Unlike the startup check this always
+/// reports the outcome, so the button never feels dead.
+pub fn spawn_manual_update_check(events: EventBus) {
+    tokio::spawn(async move {
+        if let Err(err) = run_manual_check(&events).await {
+            tracing::warn!("manual update check failed: {err:#}");
+            events
+                .notify(t("oneclient.updater.check_failed.title"))
+                .body(err.to_string())
+                .error()
+                .send();
+        }
+    });
+}
+
+/// Lets the user pick a downloaded OneClient installer and run it in place.
+/// The installer only replaces program files; instances, mods, worlds and
+/// settings live in the separate data directory and stay untouched.
+pub fn spawn_install_update_from_file() {
+    tokio::spawn(async move {
+        let Some(handle) = rfd::AsyncFileDialog::new()
+            .set_title(t("oneclient.updater.pick.title"))
+            .add_filter("OneClient installer", &["exe"])
+            .pick_file()
+            .await
+        else {
+            return;
+        };
+        if let Err(err) = launch_selected_installer(handle.path()) {
+            tracing::warn!("selected installer failed to start: {err:#}");
+            if let Ok(state) = crate::launcher::state() {
+                state
+                    .services
+                    .events
+                    .notify(t("oneclient.updater.failed.title"))
+                    .body(err.to_string())
+                    .error()
+                    .send();
+            }
+            return;
+        }
+        oneclient_cli::ipc::send(oneclient_cli::ipc::IpcCommand::Quit);
+    });
+}
+
+#[cfg(windows)]
+fn launch_selected_installer(path: &std::path::Path) -> anyhow::Result<()> {
+    if !path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+    {
+        return Err(anyhow::anyhow!("Choose a OneClient setup .exe file"));
+    }
+    std::process::Command::new(path)
+        .args(["/P", "/R", "/NS"])
+        .spawn()
+        .map_err(|err| anyhow::anyhow!("Could not start the installer: {err}"))?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn launch_selected_installer(_path: &std::path::Path) -> anyhow::Result<()> {
+    Err(anyhow::anyhow!(
+        "Installing from a downloaded file is only available on Windows"
+    ))
+}
+
+async fn run_manual_check(events: &EventBus) -> anyhow::Result<()> {
+    let Some(update) = tokio::task::spawn_blocking(check_for_update).await?? else {
+        events
+            .notify(t("oneclient.updater.up_to_date.title"))
+            .body(tf(
+                "oneclient.updater.up_to_date.body",
+                &[&env!("CARGO_PKG_VERSION")],
+            ))
+            .send();
+        return Ok(());
+    };
+
+    tracing::info!("update available (manual check): {}", update.version);
+
+    if !can_self_update() {
+        notify_manual_update(events, &update.version);
+        return Ok(());
+    }
+
+    if events.ask(update_prompt(&update.version)).await?.is_none() {
+        tracing::info!("user declined update {}", update.version);
+        return Ok(());
+    }
+
+    download_and_install(update, events.clone()).await
+}
+
 /// Debug-only drives the full auto-update UX
 pub fn spawn_simulated_update() {
     tokio::spawn(async move {

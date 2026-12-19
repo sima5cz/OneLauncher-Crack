@@ -120,7 +120,7 @@ pub fn accept_drop(
             Some("mrpack") => modpacks.write().push(path.clone()),
             Some("png") if is_skin(path) => {
                 dropped_skin().set(Some(path.clone()));
-                let _ = RouterContext::get().push(Route::Wardrobe {});
+                let _ = RouterContext::get().push(Route::Skins {});
             }
             Some("zip") => {
                 let path = path.clone();

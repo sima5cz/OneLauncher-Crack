@@ -1329,6 +1329,18 @@ impl Actions {
         });
     }
 
+    /// Manual launcher update check; the updater prompt installs in place and
+    /// keeps the data directory (instances, mods, worlds, configs) untouched.
+    pub fn check_for_updates(&self) {
+        crate::updater::spawn_manual_update_check(self.events.clone());
+    }
+
+    /// Runs a user-selected OneClient installer in place, again leaving the
+    /// data directory untouched.
+    pub fn install_update_from_file(&self) {
+        crate::updater::spawn_install_update_from_file();
+    }
+
     pub fn install_missing_mod(
         &self,
         cluster_id: ClusterId,
