@@ -118,6 +118,7 @@ async fn session(
     restart: &mut tokio::sync::watch::Receiver<u64>,
 ) -> Outcome {
     let account = match current_account(&client.auth).await {
+        Ok(Some(account)) if account.is_offline() => return Outcome::NoAccount,
         Ok(Some(account)) => account,
         Ok(None) => {
             client.set_session_account(None);
@@ -414,9 +415,8 @@ fn next_delay(outcome: &Outcome, delay: Duration) -> Duration {
 
 pub(crate) fn usable(account: &MinecraftAccount, allowed: bool) -> bool {
     allowed
-        && account.is_microsoft()
         && !account.needs_sign_in()
-        && !account.access_token.is_empty()
+        && (account.is_offline() || !account.access_token.is_empty())
 }
 
 async fn account_changed(auth: &oneclient_auth::AuthService, id: Uuid) -> bool {
@@ -563,14 +563,17 @@ mod tests {
     }
 
     #[test]
-    fn only_a_signed_in_microsoft_account_with_a_token_is_usable() {
+    fn a_signed_in_account_or_an_offline_account_is_usable() {
         use oneclient_auth::AccountKind::{Microsoft, Offline};
 
         assert!(usable(&account(Microsoft, "token", false), true));
         assert!(!usable(&account(Microsoft, "token", false), false));
         assert!(!usable(&account(Microsoft, "token", true), true));
         assert!(!usable(&account(Microsoft, "", false), true));
-        assert!(!usable(&account(Offline, "token", false), true));
+        assert!(usable(&account(Offline, "", false), true));
+        assert!(!usable(&account(Offline, "", false), false));
+        // Offline accounts never need a Microsoft sign-in.
+        assert!(usable(&account(Offline, "", true), true));
     }
 
     async fn ping_counting_server(close_after_pings: usize) -> (String, Arc<AtomicUsize>) {

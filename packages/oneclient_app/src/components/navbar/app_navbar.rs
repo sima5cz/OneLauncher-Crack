@@ -192,6 +192,12 @@ fn navbar_center(is_small: bool) -> impl IntoElement {
             nav_label: t("oneclient.components.navbar.skins"),
             over_art,
         })
+        .child(NavLink {
+            active: route == Route::Server {},
+            target: NavTarget::Route(Route::Server {}),
+            nav_label: t("oneclient.components.navbar.server"),
+            over_art,
+        })
 }
 
 /// Falls back active cluster then most recently played then Versions when none exist

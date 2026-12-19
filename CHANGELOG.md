@@ -1,3 +1,10 @@
+## 2.17.0 (2026-12-19)
+
+### Features
+
+- Offline and cracked accounts now get a friends list, direct messages and parties that work without a Microsoft account
+- Host a vanilla Minecraft server from the launcher, with a Server page for status, console, players, settings, local and public IP sharing, and an online-mode toggle so cracked friends can join
+
 ## 2.16.1 (2026-12-19)
 
 ### Fixes

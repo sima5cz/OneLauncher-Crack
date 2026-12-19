@@ -11,7 +11,7 @@ use crate::models::{
     GroupSummary, IncomingSessionInvite, MAX_CURSOR_PAGE_SIZE, MAX_PAGE_SIZE, MAX_RESOLVE_BATCH, PlayerStatus, RenameGroupRequest, ResolveRequest, ResolveResponse,
     ResolvedPlayer, SendMessageRequest, SpecialChatStatus, StatusBody,
 };
-use crate::{PlusClient, PlusError, base_url, session};
+use crate::{PlusClient, PlusError, base_url, offline, session};
 
 impl PlusClient {
     /// One page of conversations, most recently active first; pass the
@@ -21,10 +21,18 @@ impl PlusClient {
         cursor: Option<&str>,
         limit: u64,
     ) -> Result<CursorPage<GroupSummary>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::groups_page(&account, cursor, limit).await;
+        }
         self.page("/v1/groups", cursor, limit).await
     }
 
     pub async fn open_direct_message(&self, player: Uuid) -> Result<GroupSummary, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::open_direct_message(&account, player).await;
+        }
         self.json(Method::POST, self.url(&format!("/groups/dm/{player}"))?, None)
             .await
     }
@@ -34,12 +42,20 @@ impl PlusClient {
         name: &str,
         members: &[Uuid],
     ) -> Result<GroupSummary, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::create_group(&account, name, members).await;
+        }
         let body = serialize(&CreateGroupRequest { name, members })?;
         self.json(Method::POST, self.url("/groups")?, Some(body))
             .await
     }
 
     pub async fn rename_group(&self, group_id: i32, name: &str) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::rename_group(&account, group_id, name).await;
+        }
         let body = serialize(&RenameGroupRequest { name })?;
         self.unit(
             Method::PATCH,
@@ -50,6 +66,10 @@ impl PlusClient {
     }
 
     pub async fn add_member(&self, group_id: i32, player: Uuid) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::add_member(&account, group_id, player).await;
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/groups/{group_id}/members/{player}"))?,
@@ -59,6 +79,10 @@ impl PlusClient {
     }
 
     pub async fn remove_member(&self, group_id: i32, player: Uuid) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::remove_member(&account, group_id, player).await;
+        }
         self.unit(
             Method::DELETE,
             self.url(&format!("/groups/{group_id}/members/{player}"))?,
@@ -73,6 +97,10 @@ impl PlusClient {
         before: Option<i64>,
         limit: Option<u64>,
     ) -> Result<Vec<GroupMessage>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::messages(&account, group_id, before, limit).await;
+        }
         let mut url = self.url(&format!("/groups/{group_id}/messages"))?;
         {
             let mut query = url.query_pairs_mut();
@@ -93,6 +121,10 @@ impl PlusClient {
         content: &str,
         idempotency_key: Uuid,
     ) -> Result<GroupMessage, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::send_message(&account, group_id, content, idempotency_key).await;
+        }
         let body = serialize(&SendMessageRequest {
             content,
             idempotency_key,
@@ -112,6 +144,10 @@ impl PlusClient {
         message_id: i64,
         content: &str,
     ) -> Result<GroupMessage, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::edit_message(&account, group_id, message_id, content).await;
+        }
         let body = serialize(&EditMessageRequest { content })?;
 
         self.json(
@@ -123,6 +159,10 @@ impl PlusClient {
     }
 
     pub async fn delete_message(&self, group_id: i32, message_id: i64) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::delete_message(&account, group_id, message_id).await;
+        }
         self.unit(
             Method::DELETE,
             self.url(&format!("/groups/{group_id}/messages/{message_id}"))?,
@@ -132,6 +172,10 @@ impl PlusClient {
     }
 
     pub async fn mark_read(&self, group_id: i32, message_id: i64) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::mark_read(&account, group_id, message_id).await;
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/groups/{group_id}/read/{message_id}"))?,
@@ -141,10 +185,18 @@ impl PlusClient {
     }
 
     pub async fn friends(&self) -> Result<Vec<Friend>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::friends(&account).await;
+        }
         self.paged("/v1/social/friends").await
     }
 
     pub async fn remove_friend(&self, player: Uuid) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::remove_friend(&account, player).await;
+        }
         self.unit(
             Method::DELETE,
             self.url(&format!("/social/friends/{player}"))?,
@@ -154,10 +206,18 @@ impl PlusClient {
     }
 
     pub async fn incoming_requests(&self) -> Result<Vec<FriendRequest>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::incoming_requests(&account).await;
+        }
         self.paged("/v1/social/requests/incoming").await
     }
 
     pub async fn outgoing_requests(&self) -> Result<Vec<FriendRequest>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::outgoing_requests(&account).await;
+        }
         self.paged("/v1/social/requests/outgoing").await
     }
 
@@ -165,6 +225,10 @@ impl PlusClient {
         &self,
         player: Uuid,
     ) -> Result<Option<FriendRequest>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::send_friend_request(&account, player).await;
+        }
         self.json(
             Method::POST,
             self.url(&format!("/social/requests/{player}"))?,
@@ -174,6 +238,10 @@ impl PlusClient {
     }
 
     pub async fn accept_request(&self, request_id: i32) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::accept_request(&account, request_id).await;
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/social/requests/{request_id}/accept"))?,
@@ -183,6 +251,10 @@ impl PlusClient {
     }
 
     pub async fn decline_request(&self, request_id: i32) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::decline_request(&account, request_id).await;
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/social/requests/{request_id}/decline"))?,
@@ -192,11 +264,19 @@ impl PlusClient {
     }
 
     pub async fn incoming_session_invites(&self) -> Result<Vec<IncomingSessionInvite>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return Ok(Vec::new());
+        }
         self.json(Method::GET, self.url("/sessions/invites/incoming")?, None)
             .await
     }
 
     pub async fn decline_session_invite(&self, invite_id: i32) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return Ok(());
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/sessions/invites/{invite_id}/decline"))?,
@@ -206,6 +286,10 @@ impl PlusClient {
     }
 
     pub async fn cancel_request(&self, request_id: i32) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::cancel_request(&account, request_id).await;
+        }
         self.unit(
             Method::DELETE,
             self.url(&format!("/social/requests/{request_id}"))?,
@@ -215,10 +299,18 @@ impl PlusClient {
     }
 
     pub async fn blocked(&self) -> Result<Vec<BlockedPlayer>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::blocked(&account).await;
+        }
         self.paged("/v1/social/blocked").await
     }
 
     pub async fn block(&self, player: Uuid) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::block(&account, player).await;
+        }
         self.unit(
             Method::POST,
             self.url(&format!("/social/blocked/{player}"))?,
@@ -228,6 +320,10 @@ impl PlusClient {
     }
 
     pub async fn unblock(&self, player: Uuid) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::unblock(&account, player).await;
+        }
         self.unit(
             Method::DELETE,
             self.url(&format!("/social/blocked/{player}"))?,
@@ -237,11 +333,19 @@ impl PlusClient {
     }
 
     pub async fn special_chat(&self) -> Result<SpecialChatStatus, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::special_chat(&account).await;
+        }
         self.json(Method::GET, self.url("/special-chat")?, None)
             .await
     }
 
     pub async fn status(&self) -> Result<PlayerStatus, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::status(&account).await;
+        }
         let body: StatusBody = self
             .json(Method::GET, self.url("/account/status")?, None)
             .await?;
@@ -249,12 +353,20 @@ impl PlusClient {
     }
 
     pub async fn set_status(&self, status: PlayerStatus) -> Result<(), PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::set_status(&account, status).await;
+        }
         let body = serialize(&StatusBody { status })?;
         self.unit(Method::PUT, self.url("/account/status")?, Some(body))
             .await
     }
 
     pub async fn resolve_players(&self, ids: &[Uuid]) -> Result<Vec<ResolvedPlayer>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::resolve_players(&account, ids).await;
+        }
         let mut resolved = Vec::with_capacity(ids.len());
 
         for chunk in ids.chunks(MAX_RESOLVE_BATCH) {
@@ -269,6 +381,10 @@ impl PlusClient {
     }
 
     pub async fn lookup_username(&self, username: &str) -> Result<Option<Uuid>, PlusError> {
+        let account = self.account().await?;
+        if account.is_offline() {
+            return offline::lookup_username(&account, username).await;
+        }
         let mut url = self.url("/players/by-username")?;
         url.path_segments_mut()
             .map_err(|()| url::ParseError::RelativeUrlWithCannotBeABaseBase)?

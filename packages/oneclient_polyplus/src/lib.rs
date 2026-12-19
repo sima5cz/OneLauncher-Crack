@@ -2,6 +2,7 @@ pub mod api;
 pub mod colors;
 pub mod instances;
 mod models;
+mod offline;
 mod packets;
 pub mod party;
 mod rest;
@@ -149,7 +150,7 @@ impl PlusClient {
             .await
             .ok()
             .flatten()
-            .filter(|account| account.is_microsoft() && !account.needs_sign_in())
+            .filter(|account| session::usable(account, true))
             .map(|account| account.id);
 
         let current = self
@@ -185,6 +186,7 @@ pub fn start(auth: Arc<oneclient_auth::AuthService>, events: EventBus) -> Arc<Pl
             tracing::info!("[plus] session stays off: terms and privacy policy declined");
         } else {
             session::spawn(Arc::clone(client));
+            offline::spawn(Arc::clone(client));
         }
     }
 

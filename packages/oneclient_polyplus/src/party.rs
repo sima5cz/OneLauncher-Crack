@@ -1,8 +1,8 @@
-use std::sync::LazyLock;
+﻿use std::sync::LazyLock;
 
 use chrono::{DateTime, Utc};
 use reqwest::{Method, StatusCode};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
@@ -16,7 +16,7 @@ pub const MAX_PARTY_SIZE: usize = 8;
 static EVENTS: LazyLock<broadcast::Sender<LiveEvent>> =
     LazyLock::new(|| broadcast::channel(64).0);
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct Party {
     pub id: Uuid,
     pub leader: Uuid,
@@ -26,19 +26,19 @@ pub struct Party {
     pub members: Vec<PartyMember>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct PartySettings {
     pub invite_policy: InvitePolicy,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InvitePolicy {
     Leader,
     Members,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct PartyMember {
     pub player: Uuid,
     pub joined_at: DateTime<Utc>,
@@ -47,19 +47,19 @@ pub struct PartyMember {
     pub state: Option<MemberState>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct MemberState {
     pub location: MemberLocation,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct MemberLocation {
     pub kind: LocationKind,
     #[serde(default)]
     pub display: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LocationKind {
     Menu,
@@ -70,7 +70,7 @@ pub enum LocationKind {
     Other,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct PartyInvite {
     pub id: Uuid,
     pub party_id: Uuid,
@@ -82,7 +82,7 @@ pub struct PartyInvite {
     pub party_size: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InviteStatus {
     Pending,
@@ -94,7 +94,7 @@ pub enum InviteStatus {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LeftReason {
     Left,
@@ -105,7 +105,7 @@ pub enum LeftReason {
     Other,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "PascalCase")]
 pub enum PartyPacket {
     PartyUpdated {
@@ -146,6 +146,10 @@ pub(crate) fn connected() {
     let _ = EVENTS.send(LiveEvent::Connected);
 }
 
+pub(crate) fn emit(packet: PartyPacket) {
+    let _ = EVENTS.send(LiveEvent::Packet(Box::new(packet)));
+}
+
 pub(crate) fn dispatch(text: &str) {
     if let Ok(packet) = serde_json::from_str::<PartyPacket>(text) {
         let _ = EVENTS.send(LiveEvent::Packet(Box::new(packet)));
@@ -153,7 +157,7 @@ pub(crate) fn dispatch(text: &str) {
 }
 
 pub fn error_message(err: &PlusError) -> Option<String> {
-    #[derive(Deserialize)]
+    #[derive(Deserialize, Serialize)]
     struct Body {
         message: String,
     }
@@ -168,6 +172,9 @@ pub fn error_message(err: &PlusError) -> Option<String> {
 }
 
 pub async fn current(account: &MinecraftAccount) -> Result<Option<Party>, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_current(account).await;
+    }
     let response = send_authorized(account, Method::GET, "/v1/party", None).await?;
     if response.status() == StatusCode::NO_CONTENT {
         return Ok(None);
@@ -176,6 +183,9 @@ pub async fn current(account: &MinecraftAccount) -> Result<Option<Party>, PlusEr
 }
 
 pub async fn create(account: &MinecraftAccount) -> Result<Party, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_create(account).await;
+    }
     json_authorized(
         account,
         Method::POST,
@@ -186,6 +196,9 @@ pub async fn create(account: &MinecraftAccount) -> Result<Party, PlusError> {
 }
 
 pub async fn leave(account: &MinecraftAccount) -> Result<(), PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_leave(account).await;
+    }
     send_authorized(account, Method::POST, "/v1/party/leave", None).await?;
     Ok(())
 }
@@ -202,11 +215,17 @@ pub async fn leave_for_sign_out(account: &MinecraftAccount) -> Result<(), PlusEr
 }
 
 pub async fn disband(account: &MinecraftAccount) -> Result<(), PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_disband(account).await;
+    }
     send_authorized(account, Method::DELETE, "/v1/party", None).await?;
     Ok(())
 }
 
 pub async fn transfer_leader(account: &MinecraftAccount, player: Uuid) -> Result<Party, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_transfer_leader(account, player).await;
+    }
     json_authorized(
         account,
         Method::POST,
@@ -217,12 +236,18 @@ pub async fn transfer_leader(account: &MinecraftAccount, player: Uuid) -> Result
 }
 
 pub async fn kick(account: &MinecraftAccount, player: Uuid) -> Result<(), PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_kick(account, player).await;
+    }
     let path = format!("/v1/party/members/{player}");
     send_authorized(account, Method::DELETE, &path, None).await?;
     Ok(())
 }
 
 pub async fn invite(account: &MinecraftAccount, player: Uuid) -> Result<PartyInvite, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_invite(account, player).await;
+    }
     json_authorized(
         account,
         Method::POST,
@@ -233,10 +258,16 @@ pub async fn invite(account: &MinecraftAccount, player: Uuid) -> Result<PartyInv
 }
 
 pub async fn incoming(account: &MinecraftAccount) -> Result<Vec<PartyInvite>, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_incoming(account).await;
+    }
     json_authorized(account, Method::GET, "/v1/party/invites/incoming", None).await
 }
 
 pub async fn outgoing(account: &MinecraftAccount) -> Result<Vec<PartyInvite>, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_outgoing(account).await;
+    }
     json_authorized(account, Method::GET, "/v1/party/invites/outgoing", None).await
 }
 
@@ -245,6 +276,9 @@ pub async fn accept(
     invite: Uuid,
     leave_current: bool,
 ) -> Result<Party, PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_accept(account, invite, leave_current).await;
+    }
     let path = format!("/v1/party/invites/{invite}/accept");
     json_authorized(
         account,
@@ -256,12 +290,18 @@ pub async fn accept(
 }
 
 pub async fn decline(account: &MinecraftAccount, invite: Uuid) -> Result<(), PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_decline(account, invite).await;
+    }
     let path = format!("/v1/party/invites/{invite}/decline");
     send_authorized(account, Method::POST, &path, None).await?;
     Ok(())
 }
 
 pub async fn cancel_invite(account: &MinecraftAccount, invite: Uuid) -> Result<(), PlusError> {
+    if account.is_offline() {
+        return crate::offline::party_cancel_invite(account, invite).await;
+    }
     let path = format!("/v1/party/invites/{invite}");
     send_authorized(account, Method::DELETE, &path, None).await?;
     Ok(())

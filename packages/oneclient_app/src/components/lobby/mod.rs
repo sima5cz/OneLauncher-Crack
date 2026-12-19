@@ -339,7 +339,7 @@ pub fn party_message(err: PlusError) -> String {
 
 fn renewing_owner(stored: Option<MinecraftAccount>, allowed: bool) -> Option<Uuid> {
     stored
-        .filter(|account| allowed && account.is_microsoft())
+        .filter(|account| allowed && (account.is_microsoft() || account.is_offline()))
         .map(|account| account.id)
 }
 
@@ -353,10 +353,10 @@ async fn lobby_account() -> Result<MinecraftAccount, (Option<Uuid>, String)> {
             return Err((renewing_owner(stored, allowed), err.to_string()));
         }
     }
-    .filter(MinecraftAccount::is_microsoft)
+    .filter(|account| account.is_microsoft() || account.is_offline())
     .filter(|_| allowed)
     .ok_or_else(|| (None, t("oneclient.wardrobe.account.signed_out").to_string()))?;
-    if account.needs_sign_in() || account.access_token.is_empty() {
+    if account.needs_sign_in() || (account.is_microsoft() && account.access_token.is_empty()) {
         return Err((None, t("oneclient.wardrobe.account.needs_sign_in").into()));
     }
     Ok(account)
@@ -413,7 +413,7 @@ pub fn act<T, F, Fut>(
 
 pub fn use_my_uuid() -> Option<Uuid> {
     try_default_account(&use_current_account())
-        .filter(MinecraftAccount::is_microsoft)
+        .filter(|account| account.is_microsoft() || account.is_offline())
         .map(|account| account.id)
 }
 
@@ -533,7 +533,8 @@ mod tests {
 
         assert_eq!(renewing_owner(Some(account(microsoft)), true), Some(id(1)));
         assert_eq!(renewing_owner(Some(account(microsoft)), false), None);
-        assert_eq!(renewing_owner(Some(account(offline)), true), None);
+        assert_eq!(renewing_owner(Some(account(offline)), true), Some(id(1)));
+        assert_eq!(renewing_owner(Some(account(offline)), false), None);
         assert_eq!(renewing_owner(None, true), None);
     }
 
