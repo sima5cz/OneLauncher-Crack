@@ -1,3 +1,9 @@
+## 2.16.1 (2026-12-19)
+
+### Fixes
+
+- The back button now names the page it goes to after you go back by [simply-sunny](https://github.com/simply-sunny)
+
 ## 2.16.0 (2026-12-17)
 
 ### Features
