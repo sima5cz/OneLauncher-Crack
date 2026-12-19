@@ -1,10 +1,10 @@
 use cargo_packager_updater::{Config, Error, Update, UpdaterBuilder, WindowsConfig, check_update};
 use oneclient_java::{HostArch, HostOs, HostTarget};
 
-pub const UPDATER_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFGODk3MkMyMjg0MjFDMDUKUldRRkhFSW93bktKSHpkWjNEMXNzaDVINVpCTU8xSnhuK2RnV0dTZ2FkcFJWbG1zUkhGYTNjaUkK";
+pub const UPDATER_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExNzgxOEFCOEI0NUIwNTQKUldSVXNFV0xxeGg0b1grVHlqenVRL0pHeHZqb1kwRnc2SDFkeEQ5K0NFeHhxQnM5OFFkZWZmTkUK";
 pub const UPDATER_ENDPOINT: &str =
-    "https://github.com/Polyfrost/OneLauncher/releases/latest/download/latest.json";
-pub const RELEASES_URL: &str = "https://github.com/Polyfrost/OneLauncher/releases/latest";
+    "https://github.com/sima5cz/OneLauncher-Crack/releases/latest/download/latest.json";
+pub const RELEASES_URL: &str = "https://github.com/sima5cz/OneLauncher-Crack/releases/latest";
 
 pub fn updater_endpoint() -> String {
     std::env::var("ONECLIENT_UPDATER_ENDPOINT")
