@@ -212,6 +212,7 @@ fn field_column(label_text: &str, hint: &str, control: impl IntoElement) -> Elem
         .child(
             label()
                 .text(label_text.to_string())
+                .width(Size::fill())
                 .font_size(text_size(13.))
                 .font_weight(FontWeight::MEDIUM)
                 .color(colors::fg_primary()),
@@ -221,6 +222,7 @@ fn field_column(label_text: &str, hint: &str, control: impl IntoElement) -> Elem
         column = column.child(
             label()
                 .text(hint.to_string())
+                .width(Size::fill())
                 .font_size(text_size(11.))
                 .color(colors::fg_secondary()),
         );
@@ -232,6 +234,7 @@ fn toggle_field(title: &str, description: &str, control: impl IntoElement) -> El
     rect()
         .horizontal()
         .width(Size::flex(1.0))
+        .content(Content::Flex)
         .spacing(12.)
         .cross_align(Alignment::Center)
         .child(
@@ -242,6 +245,7 @@ fn toggle_field(title: &str, description: &str, control: impl IntoElement) -> El
                 .child(
                     label()
                         .text(title.to_string())
+                        .width(Size::fill())
                         .font_size(text_size(13.))
                         .font_weight(FontWeight::MEDIUM)
                         .color(colors::fg_primary()),
@@ -249,6 +253,7 @@ fn toggle_field(title: &str, description: &str, control: impl IntoElement) -> El
                 .child(
                     label()
                         .text(description.to_string())
+                        .width(Size::fill())
                         .font_size(text_size(11.))
                         .color(colors::fg_secondary()),
                 ),
@@ -284,6 +289,7 @@ fn address_block(
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(8.)
                     .child(
@@ -297,6 +303,7 @@ fn address_block(
                             .child(
                                 label()
                                     .text(address)
+                                    .width(Size::fill())
                                     .font_family(theme::mono_font())
                                     .font_size(text_size(13.))
                                     .color(colors::fg_primary()),
@@ -711,6 +718,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Start)
                     .child(address_block(
@@ -861,6 +869,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(8.)
                     .child(command_input)
@@ -985,6 +994,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Start)
                     .child(field_column(
@@ -1002,6 +1012,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Start)
                     .child(field_column(
@@ -1015,15 +1026,22 @@ impl Component for ServerPage {
                         players_input,
                     )),
             )
-            .child(field_column(
-                t("oneclient.server.config.motd"),
-                t("oneclient.server.config.motd_hint"),
-                motd_input,
-            ))
             .child(
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
+                    .child(field_column(
+                        t("oneclient.server.config.motd"),
+                        t("oneclient.server.config.motd_hint"),
+                        motd_input,
+                    )),
+            )
+            .child(
+                rect()
+                    .horizontal()
+                    .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Start)
                     .child(field_column(
@@ -1041,6 +1059,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Center)
                     .child(toggle_field(
@@ -1058,6 +1077,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .spacing(16.)
                     .cross_align(Alignment::Center)
                     .child(toggle_field(
@@ -1121,6 +1141,7 @@ impl Component for ServerPage {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(10.)
                     .child(
