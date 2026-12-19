@@ -471,8 +471,31 @@ fn fallback_java_major(version: &str) -> u32 {
     if major >= 26 { 25 } else { 21 }
 }
 
-async fn resolve_version(version: &str) -> Result<(ServerDownload, u32), String> {
+/// The version to actually install. A configured id that Mojang does not list
+/// (the built-in default can be ahead of, or behind, Mojang's real releases)
+/// falls back to the latest release instead of failing the whole start.
+fn pick_version(requested: &str, manifest: &VersionManifest) -> Option<String> {
+    let requested = requested.trim();
+    if manifest.versions.iter().any(|entry| entry.id == requested) {
+        return Some(requested.to_string());
+    }
+    let latest = manifest.latest.release.as_str();
+    if !latest.is_empty() && manifest.versions.iter().any(|entry| entry.id == latest) {
+        return Some(latest.to_string());
+    }
+    manifest
+        .versions
+        .iter()
+        .find(|entry| is_release(entry))
+        .map(|entry| entry.id.clone())
+}
+
+/// Returns the version that was resolved (it can differ from `requested`),
+/// its server download and the Java major version it needs.
+async fn resolve_version(requested: &str) -> Result<(String, ServerDownload, u32), String> {
     let manifest = manifest(false).await?;
+    let version = pick_version(requested, &manifest)
+        .ok_or_else(|| "Mojang's version list has no release to download.".to_string())?;
     let entry = manifest
         .versions
         .iter()
@@ -486,8 +509,8 @@ async fn resolve_version(version: &str) -> Result<(ServerDownload, u32), String>
     let java_major = detail
         .java_version
         .map(|java| java.major_version)
-        .unwrap_or_else(|| fallback_java_major(version));
-    Ok((download, java_major))
+        .unwrap_or_else(|| fallback_java_major(&version));
+    Ok((version, download, java_major))
 }
 
 // ---------------------------------------------------------------------------
@@ -660,6 +683,8 @@ enum RunnerCommand {
 
 struct Prepared {
     java_path: String,
+    /// The version that was really installed; see `pick_version`.
+    version: String,
 }
 
 async fn prepare_start(
@@ -670,15 +695,16 @@ async fn prepare_start(
     if !config.eula {
         return Err("Accept the Minecraft EULA before starting the server.".to_string());
     }
-    let (download, java_major) = resolve_version(&config.version).await?;
+    let (version, download, java_major) = resolve_version(&config.version).await?;
     {
         lock_sync(shared).java_major = Some(java_major);
     }
-    ensure_jar(&download, &config.version, dir, shared).await?;
+    ensure_jar(&download, &version, dir, shared).await?;
     {
         let mut manager = MANAGER.lock().await;
         if manager.config.version == config.version {
-            manager.config.jar_version = Some(config.version.clone());
+            manager.config.version = version.clone();
+            manager.config.jar_version = Some(version.clone());
             manager.save_config();
         }
     }
@@ -692,6 +718,7 @@ async fn prepare_start(
         .map_err(|err| format!("Could not prepare Java {java_major}: {err}"))?;
     Ok(Prepared {
         java_path: runtime.absolute_path,
+        version,
     })
 }
 
@@ -714,8 +741,9 @@ pub async fn start() -> Result<(), String> {
     };
 
     let result = async {
-        let config = normalize_config(raw_config)?;
+        let mut config = normalize_config(raw_config)?;
         let prepared = prepare_start(&config, &dir, &shared).await?;
+        config.version = prepared.version.clone();
         launch_process(prepared, &config, &dir, Arc::clone(&shared)).await
     }
     .await;
@@ -1137,6 +1165,40 @@ async fn run_server(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_version_falls_back_to_latest_release() {
+        let entry = |id: &str, kind: &str| ManifestEntry {
+            id: id.to_string(),
+            kind: kind.to_string(),
+            url: String::new(),
+        };
+        let manifest = VersionManifest {
+            latest: LatestVersions {
+                release: "26.4".to_string(),
+            },
+            versions: vec![
+                entry("26.5-snapshot-1", "snapshot"),
+                entry("26.4", "release"),
+                entry("1.21.1", "release"),
+            ],
+        };
+        assert_eq!(pick_version("1.21.1", &manifest).as_deref(), Some("1.21.1"));
+        assert_eq!(pick_version(" 1.21.1 ", &manifest).as_deref(), Some("1.21.1"));
+        assert_eq!(pick_version("26.4.1", &manifest).as_deref(), Some("26.4"));
+        assert_eq!(pick_version("", &manifest).as_deref(), Some("26.4"));
+
+        let no_latest = VersionManifest {
+            latest: LatestVersions::default(),
+            versions: manifest.versions.clone(),
+        };
+        assert_eq!(pick_version("nope", &no_latest).as_deref(), Some("26.4"));
+        let empty = VersionManifest {
+            latest: LatestVersions::default(),
+            versions: Vec::new(),
+        };
+        assert_eq!(pick_version("26.4", &empty), None);
+    }
 
     #[test]
     fn fallback_java_matches_mojang_requirements() {
