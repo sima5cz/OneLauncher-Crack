@@ -1,5 +1,11 @@
-## 2.17.1 (2026-12-19)
+## 2.17.2 (2026-12-19)
 
+
+IDK FIXED SERVER
+
+
+
+## 2.17.1 (2026-12-19)
 ### Fixes
 
 - Server settings rows and dropdowns now lay out in proper columns, so Port, Max players and toggle descriptions are no longer squeezed against the page edge
