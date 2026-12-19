@@ -33,6 +33,9 @@ const SKIN_NAMESPACES: [&str; 8] = [
 ];
 const MANTLE_ENTRY_PREFIX: &str = "oneclient-skins-v1-a7c3e91b-";
 const OUR_ENTRY_PREFIX: &str = "OneClientSkins";
+/// Fallback source so real (premium) players keep their Mojang skins. Only added
+/// when nothing else is left in the load list, never over a user's own setup.
+const MOJANG_ENTRY_NAME: &str = "Mojang";
 const IMAGE_UPLOAD_URL: &str = "https://pomf2.lain.la/upload.php";
 const IMAGE_HOST_PREFIX: &str = "https://pomf2.lain.la/f/";
 const CSL_FOLDER: &str = "CustomSkinLoader";
@@ -74,6 +77,12 @@ pub fn source_entries() -> Vec<Value> {
             })
         })
         .collect()
+}
+
+/// CustomSkinLoader's own default entry for official Minecraft skins, looked up by username.
+#[must_use]
+pub fn mojang_entry() -> Value {
+    json!({ "name": MOJANG_ENTRY_NAME, "type": "MojangAPI" })
 }
 
 #[must_use]
@@ -120,6 +129,15 @@ fn merge_config(existing: Option<&str>, enabled: bool) -> Result<String, String>
         .cloned()
         .unwrap_or_default();
     loadlist.retain(|entry| !is_our_entry(entry));
+
+    // The config is often created by us before CustomSkinLoader ever runs, or
+    // rebuilt after a parse error, and CustomSkinLoader does not add its defaults
+    // to an existing file. With only the shared registry in the list, players
+    // that are not in it (everyone on a real account) stay Steve/Alex. Keep a
+    // Mojang lookup behind our entries whenever the user has no sources of their own.
+    if loadlist.is_empty() {
+        loadlist.push(mojang_entry());
+    }
 
     if enabled {
         let mut merged = source_entries();
@@ -402,6 +420,35 @@ mod tests {
             parsed_again["loadlist"].as_array().unwrap().len(),
             list.len()
         );
+    }
+
+    #[test]
+    fn fresh_config_keeps_mojang_fallback_after_our_entries() {
+        for existing in [None, Some(""), Some(r#"{"loadlist": []}"#)] {
+            let merged = merge_config(existing, true).unwrap();
+            let parsed: Value = serde_json::from_str(&merged).unwrap();
+            let list = parsed["loadlist"].as_array().unwrap();
+            assert_eq!(list.len(), SKIN_NAMESPACES.len() + 1);
+            assert!(list[0]["name"].as_str().unwrap().starts_with(OUR_ENTRY_PREFIX));
+            assert_eq!(list[list.len() - 1]["type"], "MojangAPI");
+        }
+    }
+
+    #[test]
+    fn config_written_by_older_builds_gets_mojang_added() {
+        let old: Value = json!({ "loadlist": source_entries() });
+        let merged = merge_config(Some(&old.to_string()), true).unwrap();
+        let parsed: Value = serde_json::from_str(&merged).unwrap();
+        let list = parsed["loadlist"].as_array().unwrap();
+        assert_eq!(list.len(), SKIN_NAMESPACES.len() + 1);
+        assert_eq!(list[list.len() - 1]["type"], "MojangAPI");
+    }
+
+    #[test]
+    fn user_sources_are_not_given_an_extra_mojang_entry() {
+        let existing = r#"{"loadlist": [{"name": "TLauncher", "type": "ElyByAPI", "root": "https://example.test/"}]}"#;
+        let merged = merge_config(Some(existing), true).unwrap();
+        assert!(!merged.contains("MojangAPI"));
     }
 
     #[test]

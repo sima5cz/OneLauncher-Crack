@@ -5,6 +5,10 @@
 - Offline and cracked accounts now get a friends list, direct messages and parties that work without a Microsoft account
 - Host a vanilla Minecraft server from the launcher, with a Server page for status, console, players, settings, local and public IP sharing, and an online-mode toggle so cracked friends can join
 
+### Fixes
+
+- Shared skin configs now keep a Mojang lookup so players on real accounts still show their own skins alongside OneClient shared skins
+
 ## 2.16.1 (2026-12-19)
 
 ### Fixes
