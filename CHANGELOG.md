@@ -3,6 +3,7 @@
 ### Fixes
 
 - Server settings rows and dropdowns now lay out in proper columns, so Port, Max players and toggle descriptions are no longer squeezed against the page edge
+- The Social button in the top navbar now works for offline accounts again, so Friends, chat and Party can be opened without a Microsoft account
 
 ## 2.17.0 (2026-12-19)
 
